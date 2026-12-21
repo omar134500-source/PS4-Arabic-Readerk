@@ -13,29 +13,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find and extract Android project
+      - name: Find Android project
         run: |
           PROJECT_FILE=$(find . -type f -name settings.gradle.kts -not -path './.git/*' | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
             mkdir -p extracted
-            find . -maxdepth 3 -type f -iname '*.zip' -print0 | while IFS= read -r -d '' file; do
-              unzip -oq "$file" -d extracted
-            done
+            find . -maxdepth 3 -type f -iname '*.zip' -exec unzip -oq {} -d extracted \;
             PROJECT_FILE=$(find extracted -type f -name settings.gradle.kts | head -n 1)
           fi
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: Gradle project not found"
+            echo "Gradle project not found"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "PROJECT_DIR=$(realpath "$PROJECT_DIR")" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
+          PROJECT_DIR=$(dirname "$(realpath "$PROJECT_FILE")")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -48,24 +45,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Fix DisplayMetrics import
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          FILE="app/src/main/java/com/ps4arabicreader/ReaderService.java"
-          if ! grep -q '^import android.util.DisplayMetrics;' "$FILE"; then
-            sed -i '/^package com\.ps4arabicreader;$/a import android.util.DisplayMetrics;' "$FILE"
-          fi
-          echo "DisplayMetrics import checked successfully"
-
-      - name: Download Arabic OCR model
+      - name: Install Arabic OCR model
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           mkdir -p app/src/main/assets/tessdata
-          curl -L --fail -o app/src/main/assets/tessdata/ara.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
+
+          curl -L --fail --retry 3 \
+            -o app/src/main/assets/tessdata/ara.traineddata \
+            https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/ara.traineddata
+
+          test -s app/src/main/assets/tessdata/ara.traineddata
+
+          echo "Arabic model installed:"
+          ls -lh app/src/main/assets/tessdata/ara.traineddata
 
       - name: Build APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify Arabic model in APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -l "$APK" | grep "assets/tessdata/ara.traineddata"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
