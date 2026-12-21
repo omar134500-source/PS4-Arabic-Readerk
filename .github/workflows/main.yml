@@ -1,44 +1,41 @@
 name: Build APK
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-      - master
+workflow_dispatch:
+push:
+branches:
+- main
+- master
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+build:
+runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: PS4_Arabic_Reader
+steps:
+  - name: Checkout
+    uses: actions/checkout@v4
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+  - name: Setup Gradle
+    uses: gradle/actions/setup-gradle@v4
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+  - name: Download Arabic OCR model
+    run: |
+      mkdir -p app/src/main/assets/tessdata
+      curl -L --fail -o app/src/main/assets/tessdata/ara.traineddata \
+        https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
 
-      - name: Download Arabic OCR model
-        run: |
-          mkdir -p app/src/main/assets/tessdata
-          curl -L --fail -o app/src/main/assets/tessdata/ara.traineddata \
-            https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
+  - name: Build APK
+    run: gradle --no-daemon :app:assembleDebug
 
-      - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: PS4-Arabic-Reader-APK
-          path: PS4_Arabic_Reader/app/build/outputs/apk/debug/app-debug.apk
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: PS4-Arabic-Reader-APK
+      path: app/build/outputs/apk/debug/app-debug.apk
+    
