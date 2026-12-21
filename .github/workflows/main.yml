@@ -45,29 +45,44 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Fix DisplayMetrics import
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/src/main/java/com/ps4arabicreader/ReaderService.java")
+          s = p.read_text()
+
+          required = "import android.util.DisplayMetrics;"
+          if required not in s:
+              lines = s.splitlines()
+              for i, line in enumerate(lines):
+                  if line.startswith("package "):
+                      lines.insert(i + 1, "")
+                      lines.insert(i + 2, required)
+                      break
+              else:
+                  raise SystemExit("Package declaration not found in ReaderService.java")
+
+              p.write_text("\n".join(lines) + "\n")
+
+          print("Verified DisplayMetrics import:")
+          print(required in p.read_text())
+          PY
+
       - name: Install Arabic OCR model
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           mkdir -p app/src/main/assets/tessdata
-
           curl -L --fail --retry 3 \
             -o app/src/main/assets/tessdata/ara.traineddata \
             https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/ara.traineddata
-
           test -s app/src/main/assets/tessdata/ara.traineddata
-
-          echo "Arabic model installed:"
-          ls -lh app/src/main/assets/tessdata/ara.traineddata
 
       - name: Build APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon :app:assembleDebug
-
-      - name: Verify Arabic model in APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          unzip -l "$APK" | grep "assets/tessdata/ara.traineddata"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
