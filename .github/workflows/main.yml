@@ -38,4 +38,3 @@ steps:
     with:
       name: PS4-Arabic-Reader-APK
       path: app/build/outputs/apk/debug/app-debug.apk
-    
