@@ -1,18 +1,16 @@
 name: Build APK
 
-'on':
+on:
 workflow_dispatch:
 push:
-branches:
-- main
-- master
+branches: [main, master]
 
 jobs:
 build:
 runs-on: ubuntu-latest
 
 steps:
-  - name: Checkout repository
+  - name: Checkout
     uses: actions/checkout@v4
 
   - name: Setup Java
@@ -27,8 +25,7 @@ steps:
   - name: Download Arabic OCR model
     run: |
       mkdir -p app/src/main/assets/tessdata
-      curl -L --fail -o app/src/main/assets/tessdata/ara.traineddata \
-        https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
+      curl -L --fail -o app/src/main/assets/tessdata/ara.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata
 
   - name: Build APK
     run: gradle --no-daemon :app:assembleDebug
